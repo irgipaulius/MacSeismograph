@@ -1,0 +1,8 @@
+MacSeismograph.app/
+*.app/
+recordings/
+backup-pre-*/
+*.log
+.DS_Store
+.build/
+DerivedData/

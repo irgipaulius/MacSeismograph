@@ -1,0 +1,18 @@
+MacSeismograph
+Copyright (c) 2026 Paulius Jacinkevicius
+
+Third-Party Acknowledgments and Credits:
+
+1. spank (https://github.com/taigrr/spank)
+   License: MIT License
+   The IOKit HID discovery method for the Apple Silicon SPU accelerometer
+   (AppleSPUHIDDevice vendor usage page 0xFF00 / usage 3, AppleSPUHIDDriver
+   reporting properties, and Q16.16 report format) was learned from spank.
+   AccelerometerReader.swift in this repository is an independent Swift
+   implementation.
+
+2. nospeaker
+   License: MIT License, Copyright (c) 2026 Cody Collier
+   The Force Touch trackpad actuator tone-synthesis technique used for the
+   optional Layer 2 test haptic signal in TrackpadSynth.swift was learned
+   from nospeaker.
