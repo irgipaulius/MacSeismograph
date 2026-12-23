@@ -20,6 +20,7 @@ swiftc -O -swift-version 5 \
   Sources/TrackpadSynth.swift \
   Sources/SpeakerTapAndSweep.swift \
   Sources/CancellationEngine.swift \
+  Sources/FastScratchDetector.swift \
   Sources/SignalProcessor.swift \
   Sources/Views.swift \
   Sources/main.swift \

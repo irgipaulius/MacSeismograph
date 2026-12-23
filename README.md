@@ -42,13 +42,25 @@ open MacSeismograph.app
 2. **Layer 2 — Own-Haptics Cancellation**: Feeds a known synthesized Force Touch trackpad test waveform into a second 128-tap NLMS adaptive filter to cancel self-generated haptic vibration.
 3. **Layer 3 — Background Noise Reduction**: Records a 5-second still baseline and applies an STFT Wiener filter to lower steady ambient vibration floor.
 
-### Experimental Scratch / Rub Detector & CSV Recorder
-- Tracks 30–300 Hz band energy, crest factor, 2–6 Hz amplitude modulation, and duty cycle to separate fingernail scratching or fingertip rubbing on the lid from idle noise, typing, taps, and desk bumps.
+### Low-Latency Scratch / Rub Detector & CSV Recorder
+- **Fast detector (default, ~0.15 s latency)**: Runs three causal Butterworth bandpass filters (5–18 Hz, 15–95 Hz, 38–95 Hz) and a 256-sample (~318 ms) sliding window updated every 32 samples (~40 ms). A two-stage causal logistic classifier separates gentle lid friction from both stationary idle sensor noise (Stage 1) and loud mechanical artifacts like typing, taps, desk bumps, and walking (Stage 2), paired with a 1.1 s loud-impact cooldown veto and an asymmetric confidence accumulator with hysteresis.
+- **Legacy detector (selectable)**: Keeps the original ~2.25 s envelope-modulation heuristic selectable in the UI for comparison.
 - Includes one-click (or keys `1`–`7`) 8-second labeled CSV recording saved to `~/Documents/MacSeismograph/recordings/`.
 
 ## Beta / Accuracy Note
 
-The scratch/rub detector is experimental. In testing on a fanless MacBook, it catches roughly **92%** of lid scratches while producing about **12%** false triggers during idle noise.
+The scratch/rub detector is experimental and has **never been tested on a MacBook with a fan in it**. Leave-One-Recording-Out cross-validation across 16 labeled 8-second recordings on a fanless MacBook:
+
+| Metric | Previous (~2.25 s window) | New Fast Detector (~40 ms hop) |
+| --- | --- | --- |
+| Time-to-detect (lid scratch, from idle) | ~2,250 ms | **126 ms** median / **167 ms** p90 |
+| Time-to-detect (fingertip rub, from idle) | ~2,250 ms | **165 ms** median / **682 ms** p90 |
+| Lid scratch detection | 92% | **95.1%** |
+| Fingertip rub detection | 79% | **73.7%** |
+| Idle false triggers | 12% | **4.6%** |
+| Typing false triggers | 6% | **5.8%** |
+| Taps / desk bumps false triggers | 0% | **0.0%** |
+| Walking / carrying false triggers | 0% | **0.5%** |
 
 ## Credits
 

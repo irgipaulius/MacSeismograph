@@ -45,6 +45,8 @@ struct UISnapshot {
     let modRatio2to6Hz: Double
     let dutyCycle: Double
     let scratchBandMg: Double
+    let detectorMode: DetectorMode
+    let fastSnap: FastDetectorSnapshot
     let isRecording: Bool
     let recordingLabel: String
     let recordingRemaining: Double
@@ -177,6 +179,8 @@ class SignalProcessor {
     private var floorWarmupValues: [Double] = []
     private var smoothScore = 0.0
     private var isDetected = false
+    private let fastDetector = FastScratchDetector()
+    private var detectorMode: DetectorMode = .fast
 
     private var lastLogTime = 0.0
     private var logCount = 0
@@ -232,6 +236,22 @@ class SignalProcessor {
         let st = cancellation.currentStats()
         lock.unlock()
         return st
+    }
+
+    func setDetectorMode(_ mode: DetectorMode) {
+        lock.lock()
+        detectorMode = mode
+        if mode == .fast {
+            fastDetector.reset()
+        }
+        lock.unlock()
+    }
+
+    func latestFastDetector() -> (mode: DetectorMode, snap: FastDetectorSnapshot, isRecording: Bool) {
+        lock.lock()
+        let res = (detectorMode, fastDetector.state, isRecording)
+        lock.unlock()
+        return res
     }
 
     /// Called on the HID thread at ~805 Hz; processes cancellation in 32-sample batches.
@@ -311,6 +331,7 @@ class SignalProcessor {
                 ringCleanX[rIdx] = cx
                 ringCleanY[rIdx] = cy
                 ringCleanZ[rIdx] = cz
+                fastDetector.ingest(ax: cx, ay: cy, az: cz, fs: measuredRate)
 
                 let mg = Float(batchLinMag[i] * 1000.0)
                 let cmg = Float(cmag * 1000.0)
@@ -458,6 +479,8 @@ class SignalProcessor {
         let recRem = recActive && recStartTime > 0 ? max(0, recordingDuration - (now - recStartTime)) : recordingDuration
         let recProg = recActive && recStartTime > 0 ? min(1.0, max(0.0, (now - recStartTime) / recordingDuration)) : 0.0
         let cStats = cancellation.currentStats()
+        let detMode = detectorMode
+        let fSnap = fastDetector.state
 
         let startFFT = (head - fftSize + ringCap) % ringCap
         for i in 0..<fftSize {
@@ -633,12 +656,14 @@ class SignalProcessor {
             waveformMg: waveOut,
             cleanWaveformMg: cleanWaveOut,
             spectrogramCols: specHistory,
-            scratchScore: smoothScore,
-            scratchDetected: isDetected,
-            crestFactor: crest,
+            scratchScore: detMode == .fast ? fSnap.score : smoothScore,
+            scratchDetected: detMode == .fast ? fSnap.detected : isDetected,
+            crestFactor: detMode == .fast ? fSnap.crest : crest,
             modRatio2to6Hz: modRatio,
             dutyCycle: duty,
-            scratchBandMg: scratchBandMg,
+            scratchBandMg: detMode == .fast ? fSnap.bpRmsMg : scratchBandMg,
+            detectorMode: detMode,
+            fastSnap: fSnap,
             isRecording: recActive,
             recordingLabel: recLbl,
             recordingRemaining: recRem,

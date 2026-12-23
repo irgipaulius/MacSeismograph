@@ -36,7 +36,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         cleanWaveformView.samplesMg = cleanWave
         cleanWaveformView.externalMaxMg = (sameScaleCheckbox.state == .on) ? waveformView.smoothMaxMg : nil
         cleanWaveformView.needsDisplay = true
-        // Spectrogram/FFT/detector/labels at 25 Hz (detector timing depends on it)
+        // Immediate detector meter & badge update on every display frame in Fast mode
+        let fastInfo = dsp.latestFastDetector()
+        if fastInfo.mode == .fast {
+            updateDetectorBadge(score: fastInfo.snap.score, detected: fastInfo.snap.detected, isRecording: fastInfo.isRecording)
+        }
+        // Spectrogram/FFT/labels at 25 Hz (legacy detector timing also depends on it)
         if now - lastHeavyTick >= 0.04 {
             lastHeavyTick = now
             tickUI()
@@ -72,7 +77,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let detectorMeter = MeterBarView()
     private let detectorScoreLabel = NSTextField(labelWithString: "0%")
     private let detectedBadge = NSTextField(labelWithString: "IDLE")
-    private let detectorDetailLabel = NSTextField(labelWithString: "30–300 Hz: -- mg | Crest: -- | Mod 2–6 Hz: --% | Duty: --%")
+    private let detectorModeControl = NSSegmentedControl(labels: ["Fast (~0.15s)", "Legacy (~2.2s)"], trackingMode: .selectOne, target: nil, action: nil)
+    private let detectorDetailLabel = NSTextField(labelWithString: "15–95 Hz: -- mg | Crest: -- | Env CV: -- | Activity: --% | Not-Impact: --%")
     private let hapticCheckbox = NSButton(checkboxWithTitle: "Gentle haptic tick on detect (off during recording)", target: nil, action: nil)
     private var lastHapticTime: Double = 0
 
@@ -279,9 +285,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         let cancelSep = NSBox(); cancelSep.boxType = .separator
 
-        // ===== Experimental Scratch Detector =====
-        let detTitle = NSTextField(labelWithString: "Experimental Scratch Detector (Heuristic)")
+        // ===== Scratch / Rub Detector =====
+        let detTitle = NSTextField(labelWithString: "Scratch / Rub Detector")
         detTitle.font = .systemFont(ofSize: 12, weight: .semibold)
+        detectorModeControl.selectedSegment = 0
+        detectorModeControl.controlSize = .small
+        detectorModeControl.target = self
+        detectorModeControl.action = #selector(detectorModeChanged)
+        let detSpacer = NSView(); detSpacer.setContentHuggingPriority(.init(1), for: .horizontal)
+        let detHeader = NSStackView(views: [detTitle, detSpacer, detectorModeControl])
+        detHeader.orientation = .horizontal; detHeader.alignment = .centerY
         detectorScoreLabel.font = .monospacedSystemFont(ofSize: 13, weight: .bold)
         detectorScoreLabel.alignment = .right
         detectedBadge.font = .monospacedSystemFont(ofSize: 12, weight: .bold)
@@ -311,7 +324,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let stack = NSStackView(views: [
             topBar, waveformView, waveHeaderRow, cleanWaveformView, midRow,
             cancelTitle, l1Row, l2Row, l3Row, actionRow, cancelSep,
-            detTitle, detTop, detBot, lastSavedLabel
+            detHeader, detTop, detBot, lastSavedLabel
         ])
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -319,7 +332,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         stack.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(stack)
         content.translatesAutoresizingMaskIntoConstraints = false
-        for v in [topBar, waveformView, waveHeaderRow, cleanWaveformView, midRow, l1Row, l2Row, l3Row, actionRow, cancelSep, detTop, detBot] as [NSView] {
+        for v in [topBar, waveformView, waveHeaderRow, cleanWaveformView, midRow, l1Row, l2Row, l3Row, actionRow, cancelSep, detHeader, detTop, detBot] as [NSView] {
             v.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
 
@@ -428,30 +441,20 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         }
 
-        detectorMeter.score = snap.scratchScore
-        detectorMeter.detected = snap.scratchDetected
-        detectorMeter.needsDisplay = true
-        detectorScoreLabel.stringValue = String(format: "%3.0f%%", snap.scratchScore * 100.0)
-        if snap.scratchDetected {
-            detectedBadge.stringValue = "DETECTED!"
-            detectedBadge.layer?.backgroundColor = NSColor(calibratedRed: 0.12, green: 0.65, blue: 0.30, alpha: 1.0).cgColor
-            detectedBadge.textColor = .white
-            if hapticCheckbox.state == .on && !snap.isRecording {
-                let now = ProcessInfo.processInfo.systemUptime
-                if now - lastHapticTime > 0.65 {
-                    lastHapticTime = now
-                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-                }
-            }
+        updateDetectorBadge(score: snap.scratchScore, detected: snap.scratchDetected, isRecording: snap.isRecording)
+        if snap.detectorMode == .fast {
+            let f = snap.fastSnap
+            let vetoTag = f.vetoActive ? "  [IMPACT VETO]" : ""
+            detectorDetailLabel.stringValue = String(
+                format: "15–95 Hz: %.2f mg  |  Crest: %.2f  |  Env CV: %.2f  |  Activity: %.0f%%  |  Not-Impact: %.0f%%%@",
+                f.bpRmsMg, f.crest, f.subBlockCV, f.pActivity * 100.0, f.pNotImpact * 100.0, vetoTag
+            )
         } else {
-            detectedBadge.stringValue = "IDLE"
-            detectedBadge.layer?.backgroundColor = NSColor(calibratedWhite: 0.22, alpha: 1.0).cgColor
-            detectedBadge.textColor = NSColor(calibratedWhite: 0.65, alpha: 1.0)
+            detectorDetailLabel.stringValue = String(
+                format: "30–300 Hz: %.2f mg  |  Crest: %.2f  |  Mod 2–6 Hz: %.0f%%  |  Duty: %.0f%%",
+                snap.scratchBandMg, snap.crestFactor, snap.modRatio2to6Hz * 100.0, snap.dutyCycle * 100.0
+            )
         }
-        detectorDetailLabel.stringValue = String(
-            format: "30–300 Hz: %.2f mg  |  Crest: %.2f  |  Mod 2–6 Hz: %.0f%%  |  Duty: %.0f%%",
-            snap.scratchBandMg, snap.crestFactor, snap.modRatio2to6Hz * 100.0, snap.dutyCycle * 100.0
-        )
 
         if snap.isRecording {
             recBannerLabel.stringValue = String(format: "● RECORDING NOW: %@  —  %.1f s left", snap.recordingLabel, snap.recordingRemaining)
@@ -465,6 +468,34 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             recProgress.isHidden = true
             cancelRecButton.isHidden = true
         }
+    }
+
+    private func updateDetectorBadge(score: Double, detected: Bool, isRecording: Bool) {
+        detectorMeter.score = score
+        detectorMeter.detected = detected
+        detectorMeter.needsDisplay = true
+        detectorScoreLabel.stringValue = String(format: "%3.0f%%", score * 100.0)
+        if detected {
+            detectedBadge.stringValue = "DETECTED!"
+            detectedBadge.layer?.backgroundColor = NSColor(calibratedRed: 0.12, green: 0.65, blue: 0.30, alpha: 1.0).cgColor
+            detectedBadge.textColor = .white
+            if hapticCheckbox.state == .on && !isRecording {
+                let now = ProcessInfo.processInfo.systemUptime
+                if now - lastHapticTime > 0.65 {
+                    lastHapticTime = now
+                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                }
+            }
+        } else {
+            detectedBadge.stringValue = "IDLE"
+            detectedBadge.layer?.backgroundColor = NSColor(calibratedWhite: 0.22, alpha: 1.0).cgColor
+            detectedBadge.textColor = NSColor(calibratedWhite: 0.65, alpha: 1.0)
+        }
+    }
+
+    @objc private func detectorModeChanged() {
+        let mode: DetectorMode = (detectorModeControl.selectedSegment == 1) ? .legacy : .fast
+        dsp.setDetectorMode(mode)
     }
 
     @objc private func toggleLayer1() {
