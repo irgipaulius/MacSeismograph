@@ -1,3 +1,5 @@
+<p align="center"><img src="Resources/AppIcon-1024.png" width="160" alt="MacSeismograph icon"></p>
+
 # MacSeismograph
 
 A lightweight native macOS app that reads the built-in Apple Silicon MacBook accelerometer (~805 Hz via IOKit HID) and turns your laptop into a live seismograph.

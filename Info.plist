@@ -2,25 +2,27 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key>
-    <string>MacSeismograph</string>
-    <key>CFBundleDisplayName</key>
-    <string>MacSeismograph</string>
-    <key>CFBundleIdentifier</key>
-    <string>com.irgipaulius.macseismograph</string>
-    <key>CFBundleVersion</key>
-    <string>2</string>
-    <key>CFBundleShortVersionString</key>
-    <string>0.2</string>
-    <key>CFBundleExecutable</key>
-    <string>MacSeismograph</string>
-    <key>CFBundlePackageType</key>
-    <string>APPL</string>
-    <key>LSMinimumSystemVersion</key>
-    <string>14.2</string>
-    <key>NSHighResolutionCapable</key>
-    <true/>
-    <key>NSAudioCaptureUsageDescription</key>
-    <string>MacSeismograph captures system audio output as a reference signal to adaptively cancel speaker vibrations from the accelerometer.</string>
+	<key>CFBundleDisplayName</key>
+	<string>MacSeismograph</string>
+	<key>CFBundleExecutable</key>
+	<string>MacSeismograph</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.irgipaulius.macseismograph</string>
+	<key>CFBundleName</key>
+	<string>MacSeismograph</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.2</string>
+	<key>CFBundleVersion</key>
+	<string>2</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.2</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>MacSeismograph captures system audio output as a reference signal to adaptively cancel speaker vibrations from the accelerometer.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
 </dict>
 </plist>
